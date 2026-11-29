@@ -92,6 +92,58 @@ test('a normal paste stays a draft until sent and an overlong Flow turn makes no
   await expect(compose(page)).toHaveValue('')
 })
 
+test('review with citizen requires the manual OTP and explicit confirmation before submission', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }))
+  await page.goto('/')
+  await page.getByLabel('Speech language').selectOption('hinglish')
+
+  const now = new Date()
+  const age = now.getFullYear() - 1962 - Number(now.getMonth() < 7 || (now.getMonth() === 7 && now.getDate() < 15))
+  const input = compose(page)
+  await input.fill(`My name is Meera Devi. I am ${age} years old.`)
+  await input.press('Enter')
+  await input.fill('Date of birth: 15 August 1962. PIN code: 800002.')
+  await input.press('Enter')
+
+  const form = page.locator('#practice-pension')
+  const otp = form.locator('[name=otp]')
+  const submit = form.locator('button[type=submit]')
+  const review = form.getByRole('button', { name: 'Review with citizen', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Check your details' })
+  const receipt = page.getByText('Practice form submitted')
+
+  await review.click()
+  await expect(otp).toBeFocused()
+  await expect(dialog).toBeHidden()
+  await expect(submit).toBeDisabled()
+
+  await otp.fill('000000')
+  await review.click()
+  await expect(otp).toBeFocused()
+  await expect(dialog).toBeHidden()
+  await expect(submit).toBeDisabled()
+
+  await otp.fill('246810')
+  await expect(dialog).toBeHidden()
+  await expect(submit).toBeDisabled()
+  await review.click()
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Meera Devi')
+  await expect(dialog).toContainText('8 0 0 0 0 2')
+  await expect(dialog).not.toContainText(/2\s*4\s*6\s*8\s*1\s*0/)
+
+  await dialog.getByRole('button', { name: 'I have reviewed these details' }).click()
+  await expect(submit).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Haan, everything is correct' }).click()
+  await expect(dialog.getByText('You confirmed these details.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Return to desk' }).last().click()
+  await expect(submit).toBeEnabled()
+  await expect(receipt).toBeHidden()
+
+  await submit.click()
+  await expect(receipt).toBeVisible()
+})
+
 test('a citizen can reject, correct and confirm a silent mobile read-back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }))

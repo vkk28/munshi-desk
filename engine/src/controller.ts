@@ -295,17 +295,18 @@ export class DeskController {
   }
 
   resume() {
-    if (this.phase !== 'PAUSED_MANUAL') return
+    if (this.phase !== 'PAUSED_MANUAL') return false
     const pending = this.schema.fields.some(field => isCheckpoint(field) && field.required && !this.filler.checkpointComplete(field.id))
     if (pending) {
-      this.note = 'Enter the required verification value on the form before resuming.'
+      this.note = 'Enter the required verification value on the form before continuing.'
       this.emit()
-      return
+      return false
     }
     this.phase = transition(this.phase, 'RESUME')
     this.checkpointVisited = true
     this.note = 'Manual step complete. Continue filling or read back.'
     this.emit()
+    return true
   }
 
   verify() {
@@ -506,7 +507,7 @@ export class DeskController {
     this.phase = transition(this.phase, 'PAUSE')
     this.source = undefined
     this.diff = [{ type: 'kept', text: 'Voice input paused for manual verification.' }]
-    this.note = 'Complete the security step on the form, then say “Aage badho” or choose Resume.'
+    this.note = 'Complete the security step on the form before continuing.'
     this.say('manual')
     this.emit()
   }

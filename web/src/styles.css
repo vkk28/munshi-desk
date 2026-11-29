@@ -124,7 +124,7 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 9px; }
 .choice-control input, .checkbox-row input { accent-color: var(--forest); margin: 0; }
 .practice-code { display: flex; align-self: end; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 11px; min-height: 41px; border: 1px dashed #d5b797; color: #704325; background: #fff2df; border-radius: 5px; font-size: 12px; }
 .practice-code strong { font-size: 16px; letter-spacing: .11em; }
-.resume-at-form { padding: 12px 24px; background: #fcf0df; }
+.checkpoint-review { padding: 12px clamp(16px, 2vw, 26px); background: #fcf0df; }
 .form-submit { padding: 17px clamp(16px, 2vw, 26px); justify-content: space-between; gap: 12px; }
 .form-submit > span, .practice-note { color: var(--muted); font-size: 12px; gap: 7px; }
 .form-submit > span svg { flex: none; }
@@ -171,14 +171,13 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 9px; }
 .verify { margin: 0 12px 5px; padding: 12px; background: #f0f2e9; border: 1px solid #dce2d2; border-radius: 7px; }
 .verify.manual { background: #fcf0df; border-color: #e5cba5; }
 .verify.ready { background: #e9f3e5; border-color: #bfd8c0; }
-.verify-state, .panel-heading, .manual-actions { display: flex; align-items: center; gap: 7px; }
+.verify-state, .panel-heading { display: flex; align-items: center; gap: 7px; }
 .verify-state { font-size: 14px; }
 .verify p { font-size: 12px; line-height: 1.5; color: #4a594d; margin: 5px 0 8px; }
 .verify .button { min-height: 33px; font-size: 12px; }
 .citizen-button { margin-bottom: 6px; }
 .readback-list { margin: 2px 0 8px; font-size: 12px; }
 .readback-list ul { padding-left: 18px; max-height: 170px; overflow-y: auto; line-height: 1.55; }
-.manual-actions { flex-wrap: wrap; }
 .transcript, .review, .mapper-settings { border-top: 1px solid #e0e3d9; }
 .panel-heading { margin-bottom: 6px; min-height: 22px; }
 .panel-heading h3 { flex: 1; }

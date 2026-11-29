@@ -57,7 +57,9 @@ interface Props {
   error: string
   playback: boolean
   flowArmed: boolean
+  citizenOpen: boolean
   dictation: RefObject<HTMLTextAreaElement | null>
+  onCitizenOpenChange: (open: boolean) => void
   onFlow: () => void
   onPauseFlow: () => void
   onMic: () => void
@@ -66,9 +68,8 @@ interface Props {
   onLanguage: (language: Language) => void
 }
 
-export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, dictation, onFlow, onPauseFlow, onMic, onGoToVerification, onGoToSubmit, onLanguage }: Props) {
+export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, citizenOpen, dictation, onCitizenOpenChange, onFlow, onPauseFlow, onMic, onGoToVerification, onGoToSubmit, onLanguage }: Props) {
   const [typed, setTyped] = useState('')
-  const [citizenOpen, setCitizenOpen] = useState(false)
   const [aliasStatus, setAliasStatus] = useState('')
   const aliasRun = useRef<AbortController | null>(null)
   useEffect(() => () => aliasRun.current?.abort(), [])
@@ -150,20 +151,19 @@ export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, di
 
     <section className={`verify${manual ? ' manual' : ready ? ' ready' : ''}`}>
       <div className="verify-state">{ready ? <ShieldCheck size={17} /> : checking ? <Ear size={17} /> : <LockKeyhole size={16} />}
-        <strong>{ready ? 'Submit unlocked' : manual ? 'Verification code needed' :
+        <strong>{ready ? 'Submit unlocked' : manual ? 'Manual verification' :
           view.completed ? 'Awaiting citizen confirmation' : checking ? 'Citizen review' : 'Citizen read-back'}</strong>
       </div>
       <p role="status">{view.phase === 'IDLE' ? 'When the details are ready, read them back to the citizen.' : view.line || view.note}</p>
-      {desk && view.review.length > 0 && <button className="button citizen-button" onClick={() => setCitizenOpen(true)}><Maximize2 size={15} /> Open citizen view</button>}
-      {citizenOpen && desk && <CitizenReview desk={desk} view={view} playback={playback} onClose={() => setCitizenOpen(false)}
+      {desk && view.review.length > 0 && <button className="button citizen-button" onClick={() => onCitizenOpenChange(true)}><Maximize2 size={15} /> Open citizen view</button>}
+      {citizenOpen && desk && <CitizenReview desk={desk} view={view} playback={playback} onClose={() => onCitizenOpenChange(false)}
         onCorrect={() => requestAnimationFrame(() => dictation.current?.focus())} />}
       {view.review.length > 0 && <details className="readback-list" open={view.readbackFallback || undefined}><summary>View read-back</summary>
         <ul>{view.review.map((line, i) => <li key={i}>{line}</li>)}</ul></details>}
       {ready && <button className="button panel-button full" onClick={onGoToSubmit}>Go to submission <ArrowRight size={15} /></button>}
-      {manual ? <div className="manual-actions">
+      {manual ?
         <button className="button panel-button" disabled={playback} onClick={onGoToVerification}>Go to verification</button>
-        <button className="button panel-button" disabled={playback} onClick={() => desk?.resume()}>Resume</button>
-      </div> : view.readbackFallback ?
+        : view.readbackFallback ?
         <button className="button panel-button full" disabled={playback} onClick={() => desk?.acknowledgeReadback()}><Check size={16} /> Mark details as reviewed</button> :
         checking && view.completed ?
           <button className="button panel-button full" disabled={playback} onClick={() => desk?.confirm()}><Check size={16} /> Confirm read-back</button> :

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Building2, CalendarDays, Landmark, LockKeyhole, MapPin, ShieldCheck, UserRound } from 'lucide-react'
+import { Building2, CalendarDays, Ear, Landmark, LockKeyhole, MapPin, ShieldCheck, UserRound } from 'lucide-react'
 
 export const portals = {
   pension: { title: 'Old Age Pension', nav: 'Old Age Pension', hindi: 'वृद्धावस्था पेंशन', subtitle: 'Social welfare', description: 'Record the citizen’s details by voice, then read the application back together.', icon: Landmark },
@@ -130,11 +130,11 @@ function Residence() {
   </Section>
 }
 
-export function PracticeForm({ portal, locked, onResume }: { portal: Portal; locked: boolean; onResume?: () => void }) {
+export function PracticeForm({ portal, locked, onReviewWithCitizen }: { portal: Portal; locked: boolean; onReviewWithCitizen?: () => void }) {
   const Form = { pension: Pension, domicile: Domicile, grievance: Grievance, residence: Residence }[portal]
   return <form id={`practice-${portal}`} onSubmit={event => event.preventDefault()} autoComplete="off">
     <Form />
-    {onResume && <div className="resume-at-form"><button className="button" type="button" onClick={onResume}>Resume voice session</button></div>}
+    {onReviewWithCitizen && <div className="checkpoint-review"><button className="button primary" type="button" onClick={onReviewWithCitizen}><Ear size={17} /> Review with citizen</button></div>}
     <div className="form-submit">
       <span>{locked ? <LockKeyhole size={15} /> : <ShieldCheck size={16} />}{locked ? 'Confirm read-back to unlock submission.' : 'Read-back confirmed. Ready to submit.'}</span>
       <button className="button primary" type="submit">Submit practice form</button>

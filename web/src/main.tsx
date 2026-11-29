@@ -73,6 +73,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
   const [step, setStep] = useState('')
   const [turn, setTurn] = useState<{ index: number; total: number } | null>(null)
   const [playback, setPlayback] = useState(false)
+  const [citizenOpen, setCitizenOpen] = useState(false)
   const [pendingSwitch, setPendingSwitch] = useState<{ next: () => void; label: string } | null>(null)
   const switchDialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { if (pendingSwitch) switchDialog.current?.showModal() }, [pendingSwitch])
@@ -94,6 +95,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
         setPlayback(false)
         setStep('')
         setTurn(null)
+        setCitizenOpen(false)
         setSubmitted(true)
         setRevision(previous => previous + 1)
       },
@@ -192,6 +194,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
     setStep('')
     setTurn(null)
     setError('')
+    setCitizenOpen(false)
     setSubmitted(false)
     desk.current?.reset()
     setRevision(value => value + 1)
@@ -203,6 +206,18 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
     const field = formRoot.current?.querySelector<HTMLInputElement>('.checkpoint')
     field?.focus({ preventScroll: true })
     field?.scrollIntoView({ block: 'center' })
+    return field
+  }
+  const reviewWithCitizen = () => {
+    const controller = desk.current
+    if (playback || controller?.view.phase !== 'PAUSED_MANUAL') return
+    if (!controller.resume()) {
+      goToVerification()?.reportValidity()
+      return
+    }
+    void controller.verify()
+    if (controller.view.review.length) setCitizenOpen(true)
+    else dictation.current?.focus()
   }
 
   const checkpoint = view.fields.some(row => isCheckpoint(row.field))
@@ -239,7 +254,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
         <span className="practice-pill"><i aria-hidden="true" /> Practice workspace</span>
         <details className="help">
           <summary aria-label="How to use Munshi Desk"><CircleHelp size={17} /><span>Help</span></summary>
-          <div><strong>At the service counter</strong><p>Use fictional details. Select a service, then use your Wispr Flow shortcut in the dictation box, speak with the browser mic, or type a turn.</p><p>Enter the practice code by hand. Say “Read back” so the citizen can hear and correct the details. Say “Haan” after review to unlock submission.</p><p><kbd>Alt</kbd> + <kbd>M</kbd> focuses the Flow input.</p></div>
+          <div><strong>At the service counter</strong><p>Use fictional details. Select a service, then use your Wispr Flow shortcut in the dictation box, speak with the browser mic, or type a turn.</p><p>If the form asks for a practice code, enter it by hand and choose Review with citizen. For forms without a code, choose Read back. The citizen confirms the details before you can submit.</p><p><kbd>Alt</kbd> + <kbd>M</kbd> focuses the Flow input.</p></div>
         </details>
       </div>
     </div></header>
@@ -289,6 +304,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
       <div className="case-workspace">
         <Copilot key={revision} view={view} desk={desk.current} mic={mic} meter={meter} error={error} playback={playback}
           flowArmed={flowArmed} dictation={dictation} onFlow={armFlow} onPauseFlow={() => setFlowArmed(false)} onMic={toggleMic}
+          citizenOpen={citizenOpen} onCitizenOpenChange={setCitizenOpen}
           onGoToVerification={goToVerification} onGoToSubmit={() => {
             const button = formRoot.current?.querySelector<HTMLButtonElement>('button[type=submit]')
             button?.focus({ preventScroll: true })
@@ -311,15 +327,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
               </div>
             </div>
             <PracticeForm key={revision} portal={portal} locked={view.locked}
-              onResume={view.phase === 'PAUSED_MANUAL' && !playback ? () => {
-                const controller = desk.current
-                controller?.resume()
-                if (controller?.view.phase === 'PAUSED_MANUAL') {
-                  const code = formRoot.current?.querySelector<HTMLInputElement>('.checkpoint')
-                  code?.focus()
-                  code?.reportValidity()
-                } else dictation.current?.focus()
-              } : undefined} />
+              onReviewWithCitizen={view.phase === 'PAUSED_MANUAL' && !playback ? reviewWithCitizen : undefined} />
           </div>
           <p className="practice-note"><LockKeyhole size={13} /> Practice entries stay in this session. Use fictional details.</p>
         </div>
