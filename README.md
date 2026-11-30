@@ -85,12 +85,3 @@ The extension uses temporary access to the activated tab. It chooses the main fo
 - **Mapping settings** offers optional label synonyms on Chrome devices with the on-device model already installed. The adapter receives public form labels and types. It does not receive utterances, entered values or keys. Rules stay active if the model is unavailable. [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api)
 
 The [service-counter illustration](web/src/assets/service-counter.jpg) depicts a fictional appointment. It was created with the built-in ImageGen tool.
-
-<details>
-<summary>Illustration prompt</summary>
-
-Wide, hand-printed two-ink editorial illustration on uncoated warm ivory paper for the header of an Indian civic service workspace. A dignified older Indian woman in a sari speaks across a simple counter to an attentive female Common Service Centre operator seated at a desktop monitor. Both in profile or three-quarter view, relaxed, respectful, everyday interaction. Beautiful fine dark forest-teal engraved lines, subtle muted terracotta spot ink on the sari, sparse hatching and generous blank creamy space around silhouettes. Restrained Indian book-cover illustration, slightly imperfect ink. Medium shot with both faces and computer clustered in middle, landscape 3:2, isolated compact scene, edges fade into plain ivory paper. No letters, captions, signage, icons, frames or government emblems.
-
-</details>
-
-See [the revised build plan](plan.md) for the design decisions, verification criteria and submission deliverables.
