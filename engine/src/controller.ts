@@ -24,6 +24,7 @@ export interface DeskView {
   review: string[]
   completed: boolean
   readbackFallback?: boolean
+  reviewPlaying?: boolean
   interview?: { fieldId: string; text: string }
   locked: boolean
 }
@@ -57,6 +58,7 @@ export class DeskController {
   private staged: Record<string, Issue> = {}
   private completed = false
   private readbackFallback = false
+  private reviewPlaying = false
   private interview?: DeskView['interview']
   private writing = false
   private checkpointVisited = false
@@ -85,6 +87,7 @@ export class DeskController {
       phase: this.phase, language: this.language,
       diff: this.diff, source: this.source, note: this.note, line: this.line, review: this.review, completed: this.completed,
       readbackFallback: this.readbackFallback || undefined,
+      reviewPlaying: this.reviewPlaying || undefined,
       interview: this.interview,
       locked: this.phase !== 'READY',
       fields: this.schema.fields.map(field => {
@@ -118,6 +121,7 @@ export class DeskController {
     this.phase = transition(this.phase, 'RESET')
     this.completed = false
     this.readbackFallback = false
+    this.reviewPlaying = false
     this.fingerprint = undefined
     this.checkpointVisited = false
     this.session = new Session()
@@ -314,6 +318,49 @@ export class DeskController {
   }
 
   private async readApplication(only?: string[]) {
+    const lines = this.prepareReview(only)
+    if (!lines) return
+    await this.playReview(only ? lines : [phrase(this.language, 'intro'), ...lines], true)
+  }
+
+  openCitizenReview() {
+    if (this.phase === 'IDLE') this.start()
+    if (this.fingerprint && this.verificationCurrent()) return true
+    if (this.phase === 'PAUSED_MANUAL' && !this.resume()) return false
+    return Boolean(this.prepareReview())
+  }
+
+  readCitizenReview() {
+    if (!this.review.length || this.reviewPlaying) return
+    if (!this.verificationCurrent()) {
+      this.invalidate()
+      this.note = changedNote
+      this.emit()
+      return
+    }
+    return this.playReview(this.review, false)
+  }
+
+  confirmCitizenReview() {
+    if (this.phase !== 'VERIFYING') return
+    if (!this.verificationCurrent()) {
+      this.invalidate()
+      this.note = changedNote
+      this.emit()
+      return
+    }
+    if (this.reviewPlaying) {
+      this.verification++
+      this.config.speaker.cancel()
+      this.reviewPlaying = false
+      this.line = ''
+    }
+    this.completed = true
+    this.readbackFallback = false
+    this.confirm()
+  }
+
+  private prepareReview(only?: string[]) {
     this.clearInterview()
     if (this.phase === 'IDLE') this.start()
     if (this.phase === 'VERIFYING' || this.phase === 'READY') this.invalidate()
@@ -331,17 +378,25 @@ export class DeskController {
       return
     }
     this.phase = transition(this.phase, 'READ_BACK', { clear: true })
-    const token = ++this.verification
     this.completed = false
     this.fingerprint = this.valueFingerprint()
     const lines = only ? readBack(this.schema.fields, values, this.language, only) : allLines
     this.review = only ? [...new Set([...allLines, ...lines])] : allLines
-    this.note = only ? 'Reading back the corrected fields.' : 'Listen to the details entered on this form.'
+    this.note = 'Check the details with the citizen before confirming.'
     this.emit()
-    const queue = only ? lines : [phrase(this.language, 'intro'), ...lines]
+    return lines
+  }
+
+  private async playReview(lines: string[], promptForConfirmation: boolean) {
+    const token = ++this.verification
+    this.reviewPlaying = true
+    this.readbackFallback = false
+    this.note = 'Reading the application aloud.'
+    this.emit()
+    const queue = promptForConfirmation ? [...lines, phrase(this.language, 'confirm')] : lines
     let spoken = false
     try {
-      const result = await this.config.speaker.speak([...queue, phrase(this.language, 'confirm')], speechLocale(this.language), line => {
+      const result = await this.config.speaker.speak(queue, speechLocale(this.language), line => {
         if (token === this.verification) {
           this.line = redactIds(line)
           this.emit()
@@ -350,10 +405,12 @@ export class DeskController {
       spoken = result !== false
     } catch { /* The on-screen verification list remains available. */ }
     if (token !== this.verification) return
-    this.completed = spoken
-    this.readbackFallback = !spoken
+    this.reviewPlaying = false
     this.line = ''
-    this.note = spoken ? 'Say “Haan” or confirm the read-back.' : fallbackNote
+    this.readbackFallback = !spoken
+    if (this.phase === 'VERIFYING') this.completed ||= spoken
+    this.note = this.phase === 'READY' ? 'Citizen confirmed. Submit is unlocked.'
+      : this.completed ? 'Say “Haan” or confirm the read-back.' : fallbackNote
     this.emit()
   }
 
@@ -382,7 +439,7 @@ export class DeskController {
     if (this.phase === 'READY') return
     if (this.phase !== 'VERIFYING' || !this.completed) {
       this.note = this.readbackFallback ? fallbackNote
-        : this.phase === 'VERIFYING' ? 'Wait for read-back to finish.' : 'Complete read-back before confirming.'
+        : this.reviewPlaying ? 'Wait for read-back to finish.' : 'Review the details before confirming.'
       this.emit()
       return
     }
@@ -522,6 +579,7 @@ export class DeskController {
     }
     this.completed = false
     this.readbackFallback = false
+    this.reviewPlaying = false
     this.fingerprint = undefined
     this.review = []
   }

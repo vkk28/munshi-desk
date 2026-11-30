@@ -26,7 +26,7 @@ describe('spoken read-back and screen review', () => {
     vi.stubGlobal('SpeechSynthesisUtterance', class {})
     vi.stubGlobal('speechSynthesis', {
       cancel: vi.fn(),
-      getVoices: () => [],
+      getVoices: () => [{ lang: 'en-IN', localService: true }],
       speak: (utterance: SpeechSynthesisUtterance) => {
         if (event === 'end') utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
         if (event === 'error') utterance.onerror?.(new Event('error') as SpeechSynthesisErrorEvent)
@@ -43,7 +43,9 @@ describe('spoken read-back and screen review', () => {
     vi.useFakeTimers()
     vi.stubGlobal('SpeechSynthesisUtterance', class {})
     const speak = vi.fn()
-    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), getVoices: () => [{ lang: 'en-US', localService: true }], speak })
+    vi.stubGlobal('speechSynthesis', Object.assign(new EventTarget(), {
+      cancel: vi.fn(), getVoices: () => [{ lang: 'en-US', localService: true }], speak,
+    }))
     const desk = mount()
     desk.setLanguage('hi')
     const pending = desk.verify()
@@ -51,6 +53,39 @@ describe('spoken read-back and screen review', () => {
     await pending
     expect(speak).not.toHaveBeenCalled()
     expect(desk.view).toMatchObject({ readbackFallback: true, locked: true })
+  })
+
+  it('loads the Hindi voice lazily and allows confirmation when it fails during playback', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(readonly text: string) {} })
+    const voice = { lang: 'hi-IN', localService: true }
+    let voices: object[] = []
+    const spoken: SpeechSynthesisUtterance[] = []
+    const synth = Object.assign(new EventTarget(), {
+      cancel: vi.fn(), getVoices: () => voices,
+      speak: (utterance: SpeechSynthesisUtterance) => {
+        spoken.push(utterance)
+        if (spoken.length === 1) utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
+        else utterance.onerror?.(new Event('error') as SpeechSynthesisErrorEvent)
+      },
+    })
+    vi.stubGlobal('speechSynthesis', synth)
+    const desk = mount('<label>Date of birth<input type="date" name="dob" value="1962-08-15"></label><label>PIN code<input name="pincode" value="800001"></label>')
+    desk.setLanguage('hi')
+    expect(desk.openCitizenReview()).toBe(true)
+    expect(desk.view.review).toEqual(['आवेदक का नाम, Meera Devi', 'जन्म की तारीख, १५ अगस्त १९६२', 'पिन कोड, आठ शून्य शून्य शून्य शून्य एक'])
+    expect(spoken).toHaveLength(0)
+    const pending = desk.readCitizenReview()
+    expect(desk.view.reviewPlaying).toBe(true)
+    voices = [{ lang: 'en-IN', localService: true }, voice]
+    synth.dispatchEvent(new Event('voiceschanged'))
+    await vi.runAllTimersAsync()
+    await pending
+    expect(spoken.map(line => line.text)).toEqual(desk.view.review.slice(0, 2))
+    expect(spoken.every(line => line.voice === voice && line.lang === 'hi-IN')).toBe(true)
+    expect(desk.view).toMatchObject({ readbackFallback: true, locked: true })
+    desk.confirmCitizenReview()
+    expect(desk.view).toMatchObject({ phase: 'READY', locked: false })
   })
 
   it('requires an explicit screen review before Haan can unlock a form when audio is unavailable', async () => {
@@ -77,6 +112,26 @@ describe('spoken read-back and screen review', () => {
     document.querySelector<HTMLInputElement>('input')!.value = 'Ramdhari Yadav'
     desk.acknowledgeReadback()
     expect(desk.view).toMatchObject({ phase: 'LISTENING', completed: false, locked: true, review: [] })
+    expect(desk.view.readbackFallback).toBeUndefined()
+  })
+
+  it('can confirm a masked screen review while audio is still pending', async () => {
+    let finish: ((spoken: boolean) => void) | undefined
+    const cancel = vi.fn()
+    const desk = mount('<label>Aadhaar<input name="aadhaar" value="234567890124"></label>', {
+      muted: false, cancel, speak: () => new Promise(resolve => { finish = resolve }),
+    })
+    expect(desk.openCitizenReview()).toBe(true)
+    expect(desk.view.review).toContain('ID ending in, 0 1 2 4')
+    expect(desk.view.review.join(' ')).not.toContain('23456789')
+    const speech = desk.readCitizenReview()
+    expect(desk.view.reviewPlaying).toBe(true)
+    desk.confirmCitizenReview()
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(desk.view).toMatchObject({ phase: 'READY', locked: false })
+    finish?.(false)
+    await speech
+    expect(desk.view).toMatchObject({ phase: 'READY', locked: false })
     expect(desk.view.readbackFallback).toBeUndefined()
   })
 

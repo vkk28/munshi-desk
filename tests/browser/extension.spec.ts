@@ -33,9 +33,10 @@ test('the extension accepts Flow text for only the attached form and releases th
       await fixture.goto(url)
       const panel = await context.newPage()
       await panel.addInitScript(() => {
+        Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {} })
         Object.defineProperty(window, 'speechSynthesis', { value: {
-          getVoices: () => [], cancel: () => {},
-          speak: (utterance: SpeechSynthesisUtterance) => setTimeout(() => utterance.dispatchEvent(new Event('end')), 35),
+          getVoices: () => [{ lang: 'hi-IN', localService: true }], cancel: () => {},
+          speak: (utterance: SpeechSynthesisUtterance) => setTimeout(() => utterance.onend?.(new Event('end') as SpeechSynthesisEvent), 35),
         } })
       })
       await panel.goto('chrome-extension://' + extensionId + '/panel.html')

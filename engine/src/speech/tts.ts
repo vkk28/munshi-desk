@@ -28,7 +28,9 @@ export class BrowserSpeaker implements Speaker {
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return false
     const token = this.version
     this.setMuted(true)
-    const spoken = await this.play(lines, locale, token, onLine).catch(() => false)
+    const voice = await this.findVoice(locale).catch(() => undefined)
+    if (token !== this.version) return false
+    const spoken = voice ? await this.play(lines, locale, voice, token, onLine).catch(() => false) : false
     if (token !== this.version) return false
     await new Promise(resolve => setTimeout(resolve, 300))
     if (token !== this.version) return false
@@ -36,31 +38,52 @@ export class BrowserSpeaker implements Speaker {
     return spoken
   }
 
-  private async play(lines: string[], locale: string, token: number, onLine?: (line: string) => void) {
+  private findVoice(locale: string) {
+    const requested = locale.toLowerCase()
+    const language = requested.split('-')[0]
+    const voices = () => {
+      const matching = speechSynthesis.getVoices().filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === language)
+      const exact = matching.filter(voice => voice.lang.toLowerCase().replace('_', '-') === requested)
+      return exact.find(voice => voice.localService) || exact[0] || matching.find(voice => voice.localService) || matching[0]
+    }
+    const current = voices()
+    if (current) return Promise.resolve(current)
+    return new Promise<SpeechSynthesisVoice | undefined>(resolve => {
+      const done = (voice?: SpeechSynthesisVoice) => {
+        clearTimeout(timer)
+        speechSynthesis.removeEventListener('voiceschanged', changed)
+        if (this.finish === cancel) this.finish = undefined
+        resolve(voice)
+      }
+      const changed = () => {
+        const voice = voices()
+        if (voice) done(voice)
+      }
+      const cancel = () => done()
+      const timer = setTimeout(cancel, 1000)
+      this.finish = cancel
+      speechSynthesis.addEventListener('voiceschanged', changed)
+      changed()
+    })
+  }
+
+  private async play(lines: string[], locale: string, voice: SpeechSynthesisVoice, token: number, onLine?: (line: string) => void) {
     for (const line of lines) {
       if (token !== this.version) return false
       onLine?.(line)
       for (const chunk of line.match(/.{1,110}(?:\s|$)|.{1,110}/gu) || [line]) {
-        if (token !== this.version || !await this.chunk(chunk.trim(), locale)) return false
+        if (token !== this.version || !await this.chunk(chunk.trim(), locale, voice)) return false
       }
     }
     return true
   }
 
-  private chunk(text: string, locale: string) {
+  private chunk(text: string, locale: string, voice: SpeechSynthesisVoice) {
     return new Promise<boolean>(resolve => {
       const utterance = new SpeechSynthesisUtterance(text)
       utterance.lang = locale
+      utterance.voice = voice
       utterance.rate = 0.94
-      const voices = speechSynthesis.getVoices()
-      const requestedLanguage = locale.split('-')[0].toLowerCase()
-      const matching = voices.filter(voice => voice.lang.split(/[-_]/)[0].toLowerCase() === requestedLanguage)
-      if (voices.length && !matching.length) {
-        resolve(false)
-        return
-      }
-      utterance.voice = matching.find(voice => voice.localService && voice.lang === locale) ||
-        matching.find(voice => voice.localService) || matching.find(voice => voice.lang === locale) || matching[0] || null
       const done = (spoken: boolean) => {
         clearTimeout(timer)
         if (this.finish === done) this.finish = undefined

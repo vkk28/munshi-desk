@@ -59,7 +59,9 @@ interface Props {
   flowArmed: boolean
   citizenOpen: boolean
   dictation: RefObject<HTMLTextAreaElement | null>
-  onCitizenOpenChange: (open: boolean) => void
+  onCitizenClose: () => void
+  onReviewWithCitizen: () => void
+  canReview: boolean
   onFlow: () => void
   onPauseFlow: () => void
   onMic: () => void
@@ -68,7 +70,7 @@ interface Props {
   onLanguage: (language: Language) => void
 }
 
-export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, citizenOpen, dictation, onCitizenOpenChange, onFlow, onPauseFlow, onMic, onGoToVerification, onGoToSubmit, onLanguage }: Props) {
+export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, citizenOpen, dictation, onCitizenClose, onReviewWithCitizen, canReview, onFlow, onPauseFlow, onMic, onGoToVerification, onGoToSubmit, onLanguage }: Props) {
   const [typed, setTyped] = useState('')
   const [aliasStatus, setAliasStatus] = useState('')
   const aliasRun = useRef<AbortController | null>(null)
@@ -96,6 +98,8 @@ export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, ci
   const manual = view.phase === 'PAUSED_MANUAL'
   const ready = view.phase === 'READY'
   const checking = view.phase === 'VERIFYING'
+  const reviewStatus = view.readbackFallback && checking ? 'Audio could not finish. Open the citizen view to check and confirm the details.'
+    : view.phase === 'IDLE' && !canReview ? 'Complete the required details to start citizen review.' : view.line || view.note
 
   return <aside id="voice-copilot" className="copilot" aria-label="Voice copilot">
     <header className="copilot-header">
@@ -152,22 +156,19 @@ export function Copilot({ view, desk, mic, meter, error, playback, flowArmed, ci
     <section className={`verify${manual ? ' manual' : ready ? ' ready' : ''}`}>
       <div className="verify-state">{ready ? <ShieldCheck size={17} /> : checking ? <Ear size={17} /> : <LockKeyhole size={16} />}
         <strong>{ready ? 'Submit unlocked' : manual ? 'Manual verification' :
-          view.completed ? 'Awaiting citizen confirmation' : checking ? 'Citizen review' : 'Citizen read-back'}</strong>
+          view.completed ? 'Awaiting citizen confirmation' : 'Citizen review'}</strong>
       </div>
-      <p role="status">{view.phase === 'IDLE' ? 'When the details are ready, read them back to the citizen.' : view.line || view.note}</p>
-      {desk && view.review.length > 0 && <button className="button citizen-button" onClick={() => onCitizenOpenChange(true)}><Maximize2 size={15} /> Open citizen view</button>}
-      {citizenOpen && desk && <CitizenReview desk={desk} view={view} playback={playback} onClose={() => onCitizenOpenChange(false)}
+      <p role="status">{reviewStatus}</p>
+      {!manual && desk && (canReview || view.review.length > 0) &&
+        <button className="button citizen-button" disabled={playback} onClick={onReviewWithCitizen}>
+          <Maximize2 size={15} />{view.review.length ? 'Open citizen view' : 'Review with citizen'}
+        </button>}
+      {citizenOpen && desk && <CitizenReview desk={desk} view={view} playback={playback} onClose={onCitizenClose}
         onCorrect={() => requestAnimationFrame(() => dictation.current?.focus())} />}
       {view.review.length > 0 && <details className="readback-list" open={view.readbackFallback || undefined}><summary>View read-back</summary>
         <ul>{view.review.map((line, i) => <li key={i}>{line}</li>)}</ul></details>}
       {ready && <button className="button panel-button full" onClick={onGoToSubmit}>Go to submission <ArrowRight size={15} /></button>}
-      {manual ?
-        <button className="button panel-button" disabled={playback} onClick={onGoToVerification}>Go to verification</button>
-        : view.readbackFallback ?
-        <button className="button panel-button full" disabled={playback} onClick={() => desk?.acknowledgeReadback()}><Check size={16} /> Mark details as reviewed</button> :
-        checking && view.completed ?
-          <button className="button panel-button full" disabled={playback} onClick={() => desk?.confirm()}><Check size={16} /> Confirm read-back</button> :
-          !ready && <button className="button panel-button full" disabled={playback || checking || view.phase === 'IDLE' && !filled} onClick={() => void desk?.verify()}><Ear size={17} /> Read back</button>}
+      {manual && <button className="button panel-button" disabled={playback} onClick={onGoToVerification}>Go to verification</button>}
     </section>
 
     <section className="transcript">

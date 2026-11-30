@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AudioLines, BookOpen, Check, ChevronDown, CircleHelp, ClipboardList, FileText, LayoutGrid, LockKeyhole, Play, RotateCcw, Square } from 'lucide-react'
+import { AudioLines, BookOpen, Check, ChevronDown, CircleHelp, ClipboardList, FileText, LayoutGrid, LockKeyhole, Maximize2, Play, RotateCcw, Square } from 'lucide-react'
 import { BrowserSpeaker, DeskController, speechLocale, startMeter, WebSpeechSttAdapter, isCheckpoint, type DeskView } from '@munshi/engine'
 import { Copilot } from './panel/Copilot'
 import { portals, PracticeForm, practiceCode, type Portal } from './portals/PracticeForm'
@@ -73,6 +73,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
   const [step, setStep] = useState('')
   const [turn, setTurn] = useState<{ index: number; total: number } | null>(null)
   const [playback, setPlayback] = useState(false)
+  const [sampleComplete, setSampleComplete] = useState(false)
   const [citizenOpen, setCitizenOpen] = useState(false)
   const [pendingSwitch, setPendingSwitch] = useState<{ next: () => void; label: string } | null>(null)
   const switchDialog = useRef<HTMLDialogElement>(null)
@@ -93,6 +94,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
         setFlowArmed(false)
         run.current?.abort()
         setPlayback(false)
+        setSampleComplete(false)
         setStep('')
         setTurn(null)
         setCitizenOpen(false)
@@ -136,7 +138,9 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
       if (run.current !== playbackRun || playbackRun.signal.aborted) return
       setPlayback(false)
       setTurn(null)
-      setStep(controller.view.phase === 'READY' ? 'Sample complete. The practice form is ready to submit.' : 'Sample complete. Review the form in the copilot.')
+      const complete = controller.view.phase === 'READY'
+      setSampleComplete(complete)
+      setStep(complete ? 'Sample complete. The practice form is ready to submit.' : 'Sample complete. Review the form in the copilot.')
     })
     afterRequest()
   }, [request])
@@ -182,6 +186,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
   const stopSample = () => {
     run.current?.abort()
     setPlayback(false)
+    setSampleComplete(false)
     setTurn(null)
     setStep('Sample paused. You can continue with voice or text.')
   }
@@ -191,6 +196,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
     setFlowArmed(false)
     run.current?.abort()
     setPlayback(false)
+    setSampleComplete(false)
     setStep('')
     setTurn(null)
     setError('')
@@ -210,19 +216,19 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
   }
   const reviewWithCitizen = () => {
     const controller = desk.current
-    if (playback || controller?.view.phase !== 'PAUSED_MANUAL') return
-    if (!controller.resume()) {
+    if (playback || !controller) return
+    if (controller.openCitizenReview()) {
+      setCitizenOpen(true)
+    } else if (controller.view.phase === 'PAUSED_MANUAL') {
       goToVerification()?.reportValidity()
-      return
     }
-    void controller.verify()
-    if (controller.view.review.length) setCitizenOpen(true)
-    else dictation.current?.focus()
   }
 
   const checkpoint = view.fields.some(row => isCheckpoint(row.field))
   const hasIssues = view.fields.some(row => row.issue)
   const captureDone = required.length > 0 && ready === required.length && !hasIssues
+  const showSampleReview = sampleComplete && view.phase === 'READY'
+  const walkthroughMessage = sampleComplete && !showSampleReview ? 'Sample complete. Check the updated details before submitting.' : step
   const showReceipt = submitted && view.phase === 'IDLE' && !view.fields.some(row => row.filled || row.issue)
   const stage = showReceipt || view.phase === 'READY' ? 'Submit'
     : view.phase === 'VERIFYING' ? 'Citizen review'
@@ -254,7 +260,7 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
         <span className="practice-pill"><i aria-hidden="true" /> Practice workspace</span>
         <details className="help">
           <summary aria-label="How to use Munshi Desk"><CircleHelp size={17} /><span>Help</span></summary>
-          <div><strong>At the service counter</strong><p>Use fictional details. Select a service, then use your Wispr Flow shortcut in the dictation box, speak with the browser mic, or type a turn.</p><p>If the form asks for a practice code, enter it by hand and choose Review with citizen. For forms without a code, choose Read back. The citizen confirms the details before you can submit.</p><p><kbd>Alt</kbd> + <kbd>M</kbd> focuses the Flow input.</p></div>
+          <div><strong>At the service counter</strong><p>Use fictional details. Select a service, then use your Wispr Flow shortcut in the dictation box, speak with the browser mic, or type a turn.</p><p>Enter any practice code by hand, then choose Review with citizen. Check the details on screen or choose Read aloud. The citizen confirms the details before you can submit.</p><p><kbd>Alt</kbd> + <kbd>M</kbd> focuses the Flow input.</p></div>
         </details>
       </div>
     </div></header>
@@ -289,8 +295,9 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
         <img className="hero-art" src={new URL('./assets/service-counter.jpg', import.meta.url).href} width="840" height="560" alt="" />
       </section>
 
-      {step && <div className="walkthrough-status" role="status"><AudioLines size={18} />
-        {turn && <strong>Sample {turn.index}/{turn.total}</strong>}<span>{step}</span>
+      {step && <div className="walkthrough-status"><AudioLines size={18} />
+        <span role="status">{turn && <strong>Sample {turn.index}/{turn.total} </strong>}{walkthroughMessage}</span>
+        {showSampleReview && <button className="button" onClick={reviewWithCitizen}><Maximize2 size={15} /> View citizen review</button>}
       </div>}
       <ol className="case-stages" aria-label="Application progress">
         {stages.map((label, i) => {
@@ -304,7 +311,8 @@ function PracticeDesk({ portal, request, onPortal, onSample, afterRequest }: Des
       <div className="case-workspace">
         <Copilot key={revision} view={view} desk={desk.current} mic={mic} meter={meter} error={error} playback={playback}
           flowArmed={flowArmed} dictation={dictation} onFlow={armFlow} onPauseFlow={() => setFlowArmed(false)} onMic={toggleMic}
-          citizenOpen={citizenOpen} onCitizenOpenChange={setCitizenOpen}
+          citizenOpen={citizenOpen} onCitizenClose={() => setCitizenOpen(false)}
+          canReview={captureDone} onReviewWithCitizen={reviewWithCitizen}
           onGoToVerification={goToVerification} onGoToSubmit={() => {
             const button = formRoot.current?.querySelector<HTMLButtonElement>('button[type=submit]')
             button?.focus({ preventScroll: true })

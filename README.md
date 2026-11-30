@@ -24,7 +24,7 @@ Open [localhost:8080](http://localhost:8080). Docker Compose serves the Munshi D
 2. Open a practice portal and click **Dictate with Wispr Flow** or press **Alt+M** in the web app to focus the input. Use your configured Flow dictation shortcut and release it after a short turn. [Desktop dictation setup](https://docs.wisprflow.ai/articles/3152211871)
 3. Flow pastes the resulting text into the focused box. The enabled box applies a paste as one turn and stays focused. Ordinary typing, dictation that appears as editable text, and pastes into a box with an existing draft can be applied with **Enter** or **Send**. [Flow insertion and recovery](https://docs.wisprflow.ai/articles/7971211038-fix-text-not-pasting-after-dictation)
 4. To enter pension details one at a time, use **Ask next question**. The desk asks for a missing required detail or a flagged entry in the selected language. A reply such as “Meera Devi” fills the requested name. You can also dictate multiple labelled details in one turn.
-5. Once the required details are complete, enter the practice verification code by hand and click **Review with citizen**. The desk starts read-back and opens the applicant’s view in the selected language. On forms without a code, use **Read back** and **Open citizen view**. The citizen can ask for a correction or confirm the details, then the operator clicks **Submit practice form**.
+5. Once the required details are complete, enter any practice verification code by hand and click **Review with citizen**. The citizen view opens in the selected language. The citizen can check the details on screen, choose **Read aloud**, or request a correction. After the citizen confirms, return to the desk and click **Submit practice form**.
 
 In this mode, the app receives the text inserted into its own input. It does not read the system clipboard in the background or request a Wispr Flow key. Wispr Flow handles speech recognition and its own settings. Browser speech is a separate fallback.
 
@@ -32,7 +32,7 @@ In this mode, the app receives the text inserted into its own input. It does not
 
 1. On **Old Age Pension**, choose **Pension from start to finish** and click **Play walkthrough**. The sample feeds timed utterances through the real mapper, including a correction across two speech events.
 2. The sample operator enters a synthetic OTP directly in the practice form. The desk reads the application back, hears the citizen correct the PIN from 800002 to 800001, and reads back the new PIN. On a device without working speech output, the walkthrough simulates reviewing the values on screen.
-3. After **Haan**, click **Submit practice form**. The practice data clears and a receipt appears.
+3. When the sample completes, click **View citizen review** in the completion banner. Check the corrected PIN and close the citizen view. Click **Submit practice form** to clear the practice data and see the receipt.
 4. Try **Bhojpuri at a busy desk** for a follow-up question amid background chatter, or **Catch a conflicting application** to see the desk flag a mismatch between age and date of birth.
 
 Select another service tab and click **Play walkthrough** to try a different form.
@@ -43,7 +43,13 @@ Select another service tab and click **Play walkthrough** to try a different for
 | Municipal Grievance | One turn fills the ward and the free-text complaint. The incident date and practice CAPTCHA stay manual. |
 | Residence Register | A Hindi turn fills the name, village and PIN on a bilingual form. The desk converts Devanagari PIN digits for the form and presents the details for citizen review. |
 
-For the browser microphone fallback, use desktop Chrome and choose a language and select **Browser mic**. Bhojpuri uses local language rules and prompts with the browser’s Hindi speech locale. Recognition quality depends on the speech provider. Typed Hindi, Romanized Hindi, Bhojpuri and Hinglish use the same engine. Examples include `नाम रामधारी यादव, उम्र चौंसठ`, `Pincode kya hai?` followed by `800001`, and `undo`. Choose **View read-back** to review the spoken lines on screen.
+For the browser microphone fallback, choose a language in desktop Chrome and select **Browser mic**. Bhojpuri uses the browser’s Hindi speech locale. Typed Hindi, Romanized Hindi, Bhojpuri and Hinglish use the same engine. Examples include `नाम रामधारी यादव, उम्र चौंसठ`, `Pincode kya hai?` followed by `800001`, and `undo`. Say “read back” to start spoken review and “haan” after audio finishes. If the browser voice is unavailable, open the citizen view and confirm on screen.
+
+### Manual verification
+
+1. Fill the pension form. Try **Review with citizen** with an empty code and again with a wrong code. The citizen view and submission should stay locked. Enter the displayed practice code and verify that the citizen view opens immediately and omits the code.
+2. Choose **Read aloud** to check playback with an installed voice for the selected language. Verify that the citizen can confirm on screen even if playback fails. Edit the PIN after confirmation and verify that the form requires a new confirmation before submission.
+3. On the Residence Register, fill the required details and open **Review with citizen** in the voice desk. Run the pension walkthrough at desktop and mobile widths and open the completed details from its banner.
 
 ## Development
 

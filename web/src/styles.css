@@ -75,9 +75,11 @@ kbd { font-size: 12px; background: var(--paper); border: 1px solid var(--rule); 
 .select-wrap select { appearance: none; background: transparent; font-size: 13px; cursor: pointer; padding: 7px 23px 7px 5px; border: 0; border-radius: 4px; max-width: 100%; color: inherit; }
 .select-wrap > svg { position: absolute; right: 5px; pointer-events: none; }
 .sample-select { color: #4d584c; }
-.walkthrough-status { display: flex; align-items: baseline; gap: 9px; color: var(--forest); font-size: 14px; padding: 10px 13px; background: #e8eee1; border: 1px solid #ccd8c5; border-radius: 6px; margin-bottom: 14px; }
+.walkthrough-status { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; color: var(--forest); font-size: 14px; padding: 10px 13px; background: #e8eee1; border: 1px solid #ccd8c5; border-radius: 6px; margin-bottom: 14px; }
 .walkthrough-status svg { flex: none; align-self: center; }
 .walkthrough-status strong { white-space: nowrap; }
+.walkthrough-status > span { flex: 1 1 210px; }
+.walkthrough-status > .button { min-height: 38px; }
 .case-stages { list-style: none; display: flex; align-items: center; padding: 0; margin: 0 0 18px; gap: 13px; }
 .case-stages li { display: flex; align-items: center; gap: 8px; flex: 1; color: #616a60; font-size: 12px; font-weight: 590; }
 .case-stages li:last-child { flex: none; }
@@ -272,7 +274,7 @@ dialog::backdrop { background: #10282092; }
   .case-stages li { flex: 1; flex-direction: column; gap: 4px; text-align: center; font-size: 10px; }
   .case-stages li::after { display: none; }
   .form-grid { gap: 13px 10px; }
-  .walkthrough-status { flex-wrap: wrap; }
+  .walkthrough-status > .button { width: 100%; }
 }
 @media (max-width: 390px) {
   .form-grid { grid-template-columns: minmax(0,1fr); }

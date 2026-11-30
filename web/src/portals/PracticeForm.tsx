@@ -136,7 +136,7 @@ export function PracticeForm({ portal, locked, onReviewWithCitizen }: { portal: 
     <Form />
     {onReviewWithCitizen && <div className="checkpoint-review"><button className="button primary" type="button" onClick={onReviewWithCitizen}><Ear size={17} /> Review with citizen</button></div>}
     <div className="form-submit">
-      <span>{locked ? <LockKeyhole size={15} /> : <ShieldCheck size={16} />}{locked ? 'Confirm read-back to unlock submission.' : 'Read-back confirmed. Ready to submit.'}</span>
+      <span>{locked ? <LockKeyhole size={15} /> : <ShieldCheck size={16} />}{locked ? 'Citizen confirmation is required.' : 'Citizen confirmed. Ready to submit.'}</span>
       <button className="button primary" type="submit">Submit practice form</button>
     </div>
   </form>

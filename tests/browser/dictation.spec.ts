@@ -10,12 +10,14 @@ async function paste(page: Page, value: string) {
 async function setup(page: Page) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.addInitScript(() => {
+    class TestUtterance {}
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: TestUtterance })
     Object.defineProperty(window, 'speechSynthesis', {
       value: {
-        getVoices: () => [],
+        getVoices: () => [{ lang: 'hi-IN', localService: true }],
         cancel: () => {},
         speak: (utterance: SpeechSynthesisUtterance) => setTimeout(() => {
-          utterance.dispatchEvent(new Event('end'))
+          utterance.onend?.(new Event('end') as SpeechSynthesisEvent)
         }, 35),
       },
     })
@@ -56,12 +58,12 @@ test('a focused Flow paste runs the pension workflow through the submission rece
   await page.getByRole('button', { name: 'Focus Wispr Flow input' }).click()
   await paste(page, 'Aage badho.')
   await paste(page, 'Please read it back.')
-  await expect(page.getByRole('button', { name: 'Confirm read-back' })).toBeVisible()
+  await expect(page.getByText('Say “Haan” or confirm the read-back.')).toBeVisible()
   await paste(page, 'Nahi, pincode 800001.')
   await expect(page.locator('[name=pincode]')).toHaveValue('800001')
   await expect(page.locator('.token-replaced')).toContainText('800002')
   await expect(page.locator('.token-replacement')).toHaveText('800001')
-  await expect(page.getByRole('button', { name: 'Confirm read-back' })).toBeVisible()
+  await expect(page.getByText('Say “Haan” or confirm the read-back.')).toBeVisible()
   await paste(page, 'हाँ।')
   await expect(submit).toBeEnabled()
 
@@ -132,7 +134,8 @@ test('review with citizen requires the manual OTP and explicit confirmation befo
   await expect(dialog).toContainText('8 0 0 0 0 2')
   await expect(dialog).not.toContainText(/2\s*4\s*6\s*8\s*1\s*0/)
 
-  await dialog.getByRole('button', { name: 'I have reviewed these details' }).click()
+  await dialog.getByRole('button', { name: 'Read aloud', exact: true }).click()
+  await expect(dialog.getByText('Audio could not finish.', { exact: false })).toBeVisible()
   await expect(submit).toBeDisabled()
   await dialog.getByRole('button', { name: 'Haan, everything is correct' }).click()
   await expect(dialog.getByText('You confirmed these details.')).toBeVisible()
@@ -140,6 +143,12 @@ test('review with citizen requires the manual OTP and explicit confirmation befo
   await expect(submit).toBeEnabled()
   await expect(receipt).toBeHidden()
 
+  await form.locator('[name=pincode]').fill('800001')
+  await expect(submit).toBeDisabled()
+  await page.getByRole('button', { name: 'Review with citizen', exact: true }).click()
+  await expect(dialog).toContainText('8 0 0 0 0 1')
+  await dialog.getByRole('button', { name: 'Haan, everything is correct' }).click()
+  await dialog.getByRole('button', { name: 'Return to desk' }).last().click()
   await submit.click()
   await expect(receipt).toBeVisible()
 })
@@ -155,8 +164,7 @@ test('a citizen can reject, correct and confirm a silent mobile read-back', asyn
     await input.press('Enter')
   }
   await say('नाम मीरा देवी, गाँव फुलवारी, पिनकोड ८००००२')
-  await page.getByRole('button', { name: 'Read back', exact: true }).click()
-  const open = page.getByRole('button', { name: 'Open citizen view' })
+  const open = page.getByRole('button', { name: 'Review with citizen', exact: true })
   const dialog = page.getByRole('dialog')
   const submit = page.getByRole('button', { name: 'Submit practice form' })
   await open.click()
@@ -166,9 +174,7 @@ test('a citizen can reject, correct and confirm a silent mobile read-back', asyn
   await expect(input).toBeFocused()
   await expect(submit).toBeDisabled()
   await say('पिनकोड ८००००१')
-  await say('Read back')
   await open.click()
-  await dialog.getByRole('button', { name: 'मैंने जानकारी जाँच ली है' }).click()
   await expect(submit).toBeDisabled()
   await dialog.getByRole('button', { name: 'हाँ, सब सही है' }).click()
   await dialog.getByRole('button', { name: 'डेस्क पर लौटें' }).last().click()
@@ -177,6 +183,28 @@ test('a citizen can reject, correct and confirm a silent mobile read-back', asyn
   await expect(page.getByText('Practice form submitted')).toBeVisible()
   await expect(input).toHaveValue('')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('the grievance CAPTCHA gates citizen review without appearing in it', async ({ page }) => {
+  await page.goto('/#grievance')
+  await page.getByLabel('Speech language').selectOption('hinglish')
+  await compose(page).fill('Ward 12, description Broken street light near the school')
+  await compose(page).press('Enter')
+  const review = page.getByRole('button', { name: 'Review with citizen', exact: true })
+  const captcha = page.locator('[name=captcha]')
+  const dialog = page.getByRole('dialog', { name: 'Check your details' })
+  const submit = page.getByRole('button', { name: 'Submit practice form' })
+  for (const code of ['', '000000']) {
+    await captcha.fill(code)
+    await review.click()
+    await expect(dialog).toBeHidden()
+    await expect(submit).toBeDisabled()
+  }
+  await captcha.fill('246810')
+  await review.click()
+  await expect(dialog).toContainText('Broken street light near the school')
+  await expect(dialog).not.toContainText(/CAPTCHA|246810/i)
+  await expect(submit).toBeDisabled()
 })
 
 test('an interview binds a bare answer, and switching services protects the draft', async ({ page }) => {
@@ -198,13 +226,20 @@ test('an interview binds a bare answer, and switching services protects the draf
 })
 
 
-test('the keyless pension walkthrough reaches a cleared receipt with browser audio unavailable', async ({ page }) => {
+for (const width of [1280, 390]) test(`the keyless pension walkthrough opens citizen review and submits at ${width}px`, async ({ page }) => {
   test.setTimeout(45_000)
+  await page.setViewportSize({ width, height: 844 })
   await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }))
   await page.goto('/')
   await page.getByRole('button', { name: 'Play walkthrough' }).click()
   await expect(page.getByText('Sample complete. The practice form is ready to submit.')).toBeVisible({ timeout: 35_000 })
   await expect(page.locator('[name=pincode]')).toHaveValue('800001')
+  await page.getByRole('button', { name: 'View citizen review', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Check your details' })
+  await expect(dialog).toContainText('Ramdhari Yadav')
+  await expect(dialog).toContainText('8 0 0 0 0 1')
+  await dialog.getByRole('button', { name: 'Return to desk' }).last().click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('button', { name: 'Go to submission' }).click()
   const submit = page.getByRole('button', { name: 'Submit practice form' })
   await expect(submit).toBeFocused()
